@@ -3,6 +3,7 @@ import { formatCurrency } from "@/lib/utils";
 import { getCurrentProfile, campusFilter, isAdmin } from "@/lib/auth";
 import { TeacherPayForm } from "@/components/teacher-pay/teacher-pay-form";
 import { TeacherPayActions } from "@/components/teacher-pay/teacher-pay-actions";
+import { MonthlyDailyCollapse } from "@/components/teacher-pay/monthly-daily-collapse";
 
 function campusLabel(p: any) {
   const c = Array.isArray(p.campuses) ? p.campuses[0] : p.campuses;
@@ -20,6 +21,31 @@ function isOfada(p: any) {
 
 function sum(list: any[]) {
   return list.reduce((s, p) => s + Number(p.amount || 0), 0);
+}
+
+function monthKey(dateStr: string) {
+  return (dateStr || "").slice(0, 7);
+}
+
+function monthLabel(key: string) {
+  if (!key || key.length < 7) return key;
+  const [y, m] = key.split("-");
+  const months = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ];
+  const mi = parseInt(m, 10) - 1;
+  return `${months[mi] || m} ${y}`;
 }
 
 function PayTable({
@@ -150,11 +176,117 @@ function BranchCard({
   );
 }
 
+/** Historical monthly totals (collapsible wrapper is separate for current month daily) */
+function MonthlyHistorySummary({ list }: { list: any[] }) {
+  const byMonth: Record<
+    string,
+    { arepo: number; ofada: number; other: number; total: number; count: number }
+  > = {};
+
+  for (const p of list) {
+    const key = monthKey(p.payment_date);
+    if (!key) continue;
+    if (!byMonth[key]) {
+      byMonth[key] = { arepo: 0, ofada: 0, other: 0, total: 0, count: 0 };
+    }
+    const amt = Number(p.amount || 0);
+    byMonth[key].total += amt;
+    byMonth[key].count += 1;
+    if (isArepo(p)) byMonth[key].arepo += amt;
+    else if (isOfada(p)) byMonth[key].ofada += amt;
+    else byMonth[key].other += amt;
+  }
+
+  const months = Object.keys(byMonth).sort((a, b) => b.localeCompare(a));
+
+  if (months.length === 0) return null;
+
+  const grand = months.reduce(
+    (s, m) => ({
+      arepo: s.arepo + byMonth[m].arepo,
+      ofada: s.ofada + byMonth[m].ofada,
+      other: s.other + byMonth[m].other,
+      total: s.total + byMonth[m].total,
+      count: s.count + byMonth[m].count,
+    }),
+    { arepo: 0, ofada: 0, other: 0, total: 0, count: 0 }
+  );
+
+  return (
+    <details className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden mb-8 group">
+      <summary className="px-5 py-4 bg-gray-100 cursor-pointer list-none flex flex-wrap items-center justify-between gap-3 hover:bg-gray-50">
+        <div>
+          <h2 className="text-base font-bold text-gray-900">
+            Teacher pay by month (history)
+          </h2>
+          <p className="text-sm text-gray-500">
+            Expand for monthly totals across all branches
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="text-xs uppercase text-gray-400">Listed total</p>
+          <p className="text-lg font-bold text-gray-900">
+            {formatCurrency(grand.total)}
+          </p>
+        </div>
+      </summary>
+      <div className="overflow-x-auto border-t">
+        <table className="w-full text-sm">
+          <thead className="bg-gray-50 text-gray-600 border-b">
+            <tr>
+              <th className="text-left px-4 py-3 font-medium">Month</th>
+              <th className="text-right px-4 py-3 font-medium">Arepo</th>
+              <th className="text-right px-4 py-3 font-medium">Ofada / Mowe</th>
+              <th className="text-right px-4 py-3 font-medium">Other</th>
+              <th className="text-right px-4 py-3 font-medium">Total</th>
+              <th className="text-right px-4 py-3 font-medium">Payments</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {months.map((key) => {
+              const row = byMonth[key];
+              return (
+                <tr key={key} className="hover:bg-gray-50">
+                  <td className="px-4 py-3 font-medium text-gray-900">
+                    {monthLabel(key)}
+                  </td>
+                  <td className="px-4 py-3 text-right font-semibold text-brand-green">
+                    {formatCurrency(row.arepo)}
+                  </td>
+                  <td className="px-4 py-3 text-right font-semibold text-brand-green">
+                    {formatCurrency(row.ofada)}
+                  </td>
+                  <td className="px-4 py-3 text-right text-gray-600">
+                    {row.other > 0 ? formatCurrency(row.other) : "—"}
+                  </td>
+                  <td className="px-4 py-3 text-right font-bold text-gray-900">
+                    {formatCurrency(row.total)}
+                  </td>
+                  <td className="px-4 py-3 text-right text-gray-500">
+                    {row.count}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
 export default async function TeacherPayPage() {
   const supabase = await createClient();
   const profile = await getCurrentProfile();
   const lockedCampus = campusFilter(profile);
   const admin = isAdmin(profile);
+
+  const now = new Date();
+  const monthStart = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0)
+    .toISOString()
+    .slice(0, 10);
+  const thisMonthKey = monthStart.slice(0, 7);
 
   let campusesQuery = supabase
     .from("campuses")
@@ -168,15 +300,28 @@ export default async function TeacherPayPage() {
       "id, teacher_name, period_taught, amount, payment_method, payment_date, notes, campus_id, campuses(short_name, name)"
     )
     .order("payment_date", { ascending: false })
-    .limit(300);
+    .limit(admin ? 2000 : 300);
   if (lockedCampus) payQuery = payQuery.eq("campus_id", lockedCampus);
 
-  const [{ data: campuses }, payRes] = await Promise.all([
+  // Dedicated query for current month (ensures full month even if history is large)
+  let monthPayQuery = supabase
+    .from("teacher_payments")
+    .select(
+      "id, amount, payment_date, campus_id, campuses(short_name, name)"
+    )
+    .gte("payment_date", monthStart)
+    .lte("payment_date", monthEnd)
+    .order("payment_date", { ascending: false });
+  if (lockedCampus) monthPayQuery = monthPayQuery.eq("campus_id", lockedCampus);
+
+  const [{ data: campuses }, payRes, monthPayRes] = await Promise.all([
     campusesQuery,
     payQuery,
+    monthPayQuery,
   ]);
 
   const list = payRes.data || [];
+  const monthList = monthPayRes.data || [];
   const today = new Date().toISOString().slice(0, 10);
 
   const todayAll = list.filter((p: any) => p.payment_date === today);
@@ -190,6 +335,38 @@ export default async function TeacherPayPage() {
   const ofadaToday = ofadaAll.filter((p: any) => p.payment_date === today);
   const otherToday = otherAll.filter((p: any) => p.payment_date === today);
 
+  // Build daily rows for current month
+  const byDay: Record<
+    string,
+    { arepo: number; ofada: number; other: number; total: number; count: number }
+  > = {};
+  for (const p of monthList) {
+    const d = p.payment_date;
+    if (!d) continue;
+    if (!byDay[d]) {
+      byDay[d] = { arepo: 0, ofada: 0, other: 0, total: 0, count: 0 };
+    }
+    const amt = Number(p.amount || 0);
+    byDay[d].total += amt;
+    byDay[d].count += 1;
+    if (isArepo(p)) byDay[d].arepo += amt;
+    else if (isOfada(p)) byDay[d].ofada += amt;
+    else byDay[d].other += amt;
+  }
+  const dayRows = Object.keys(byDay)
+    .sort((a, b) => b.localeCompare(a))
+    .map((date) => ({ date, ...byDay[date] }));
+  const monthTotals = dayRows.reduce(
+    (s, d) => ({
+      arepo: s.arepo + d.arepo,
+      ofada: s.ofada + d.ofada,
+      other: s.other + d.other,
+      total: s.total + d.total,
+      count: s.count + d.count,
+    }),
+    { arepo: 0, ofada: 0, other: 0, total: 0, count: 0 }
+  );
+
   return (
     <div>
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -199,7 +376,7 @@ export default async function TeacherPayPage() {
           </h1>
           <p className="text-gray-500 mt-1">
             {admin
-              ? "Arepo and Ofada separated · track daily totals"
+              ? "Daily spend by branch this month · collapsible · Arepo & Ofada separated"
               : `Record cash or transfer payments to teachers · ${
                   profile?.campuses?.short_name || "your campus"
                 }`}
@@ -218,6 +395,18 @@ export default async function TeacherPayPage() {
           Supabase if the table is missing.
         </div>
       )}
+
+      {/* Director: daily spend this month per branch (collapsible) */}
+      {admin && (
+        <MonthlyDailyCollapse
+          monthLabel={monthLabel(thisMonthKey)}
+          days={dayRows}
+          monthTotals={monthTotals}
+        />
+      )}
+
+      {/* Director: monthly history (collapsed by default via details) */}
+      {admin && <MonthlyHistorySummary list={list} />}
 
       {/* Director total today across branches */}
       {admin && (

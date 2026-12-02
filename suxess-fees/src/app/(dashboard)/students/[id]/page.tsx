@@ -25,7 +25,7 @@ export default async function StudentProfilePage({
     .select(
       `id, admission_number, full_name, class_name, parent_name, parent_phone,
        parent_email, exam_preparing_for, address, department, status, campus_id, created_at,
-       campuses(name, short_name)`
+       date_of_birth, campuses(name, short_name)`
     )
     .eq("id", id)
     .maybeSingle();
@@ -80,6 +80,7 @@ export default async function StudentProfilePage({
     {
       id: student.id,
       full_name: student.full_name,
+      date_of_birth: student.date_of_birth,
       admission_number: student.admission_number,
       class_name: student.class_name,
       parent_name: student.parent_name,
@@ -187,6 +188,18 @@ export default async function StudentProfilePage({
               {student.parent_name || "—"}
             </p>
             <p className="text-sm text-gray-500">{student.parent_phone || "—"}</p>
+            <div className="mt-3">
+              <p className="text-xs text-gray-500 uppercase tracking-wide">Date of birth</p>
+              <p className="text-sm font-medium text-gray-900 mt-0.5">
+                {student.date_of_birth
+                  ? new Date(student.date_of_birth + "T12:00:00").toLocaleDateString("en-GB", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })
+                  : "—"}
+              </p>
+            </div>
             {student.parent_email && (
               <p className="text-sm text-gray-500">{student.parent_email}</p>
             )}

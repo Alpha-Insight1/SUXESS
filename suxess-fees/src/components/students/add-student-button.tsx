@@ -16,6 +16,7 @@ type CampusOption = {
 type ExistingStudent = {
   id: string;
   full_name: string;
+  date_of_birth: string;
   admission_number: string;
   class_name?: string | null;
   campus_id?: string | null;
@@ -75,6 +76,7 @@ export function AddStudentButton({ campuses }: { campuses: CampusOption[] }) {
     exam_preparing_for: "",
     address: "",
     department: "",
+    date_of_birth: "",
   });
   const router = useRouter();
   const supabase = createClient();
@@ -149,6 +151,7 @@ export function AddStudentButton({ campuses }: { campuses: CampusOption[] }) {
         : null,
       address: form.address || null,
       department: form.department || null,
+      date_of_birth: form.date_of_birth || null,
       status: "active",
     };
 
@@ -168,6 +171,7 @@ export function AddStudentButton({ campuses }: { campuses: CampusOption[] }) {
       exam_preparing_for: "",
       address: "",
       department: "",
+      date_of_birth: "",
     });
     setSelectedExams([]);
     setOpen(false);
@@ -349,7 +353,21 @@ export function AddStudentButton({ campuses }: { campuses: CampusOption[] }) {
                 </div>
               )}
 
+              
               <div>
+                <label className="block text-sm font-medium mb-1">
+                  Date of birth
+                </label>
+                <input
+                  type="date"
+                  value={form.date_of_birth || ""}
+                  onChange={(e) =>
+                    setForm({ ...form, date_of_birth: e.target.value })
+                  }
+                  className="w-full border rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+<div>
                 <label className="block text-sm font-medium mb-1">
                   Parent name
                 </label>

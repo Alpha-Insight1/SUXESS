@@ -19,6 +19,7 @@ const EXAM_OPTIONS = [
 type Student = {
   id: string;
   full_name: string;
+  date_of_birth?: string | null;
   class_name: string;
   parent_name?: string | null;
   parent_phone?: string | null;
@@ -39,6 +40,7 @@ export function EditStudentButton({ student }: { student: Student }) {
   const [selectedExams, setSelectedExams] = useState<string[]>(initialExams);
   const [form, setForm] = useState({
     full_name: student.full_name || "",
+      date_of_birth: student.date_of_birth || "",
     class_name: student.class_name || "",
     parent_name: student.parent_name || "",
     parent_phone: student.parent_phone || "",
@@ -61,6 +63,7 @@ export function EditStudentButton({ student }: { student: Student }) {
       .from("students")
       .update({
         full_name: form.full_name.trim(),
+          date_of_birth: form.date_of_birth || null,
         class_name: form.class_name.trim() || "—",
         parent_name: form.parent_name || null,
         parent_phone: form.parent_phone || null,
@@ -137,7 +140,21 @@ export function EditStudentButton({ student }: { student: Student }) {
                   className="w-full border rounded-lg px-3 py-2 text-sm"
                 />
               </div>
+              
               <div>
+                <label className="block text-sm font-medium mb-1">
+                  Date of birth
+                </label>
+                <input
+                  type="date"
+                  value={form.date_of_birth || ""}
+                  onChange={(e) =>
+                    setForm({ ...form, date_of_birth: e.target.value })
+                  }
+                  className="w-full border rounded-lg px-3 py-2 text-sm"
+                />
+              </div>
+<div>
                 <label className="block text-sm font-medium mb-1">Parent name</label>
                 <input
                   value={form.parent_name}

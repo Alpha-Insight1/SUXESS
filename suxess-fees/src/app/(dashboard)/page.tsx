@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { ExportAllData } from "@/components/admin/export-all-data";
-import { NewMessageAlert } from "@/components/messages/new-message-alert";
 import {
   SecretaryActivity,
   type SecretaryRow,
@@ -227,10 +226,14 @@ export default async function DashboardPage() {
   if (campusId) privateLessonTrendQ = privateLessonTrendQ.eq("campus_id", campusId);
 
   
+  // Show due private lessons for 2 days: due date and the day after
+  const dueWindowStart = isoDate(addDays(new Date(), -1)); // yesterday
   let privateLessonDueTodayQ = supabase
     .from("private_lessons")
-    .select("id, parent_name, student_name, due_date, amount_paid")
-    .eq("due_date", today);
+    .select("id, parent_name, student_name, due_date, amount_paid, teacher_name, campus_id, campuses(short_name, name)")
+    .gte("due_date", dueWindowStart)
+    .lte("due_date", today)
+    .order("due_date", { ascending: true });
   if (campusId) privateLessonDueTodayQ = privateLessonDueTodayQ.eq("campus_id", campusId);
 
   let privateLessonTodayQ = supabase
@@ -601,7 +604,8 @@ export default async function DashboardPage() {
     },
     0
   );
-  const privateLessonDueTodayCount = (privateLessonDueTodayRes?.data || []).length;
+  const privateLessonDueList = privateLessonDueTodayRes?.data || [];
+  const privateLessonDueTodayCount = privateLessonDueList.length;
   const privateLessonMonthProfit = (privateLessonMonthRes?.data || []).reduce(
     (s: number, r: any) => {
       const { paid, teacher } = privateLessonAmounts(r);
@@ -984,8 +988,51 @@ export default async function DashboardPage() {
         )}
       </div>
 
-      {/* New message alert (everyone) */}
-      <NewMessageAlert />
+      {/* Private lessons due — visible for due day + 1 day (2 days total) */}
+      {privateLessonDueTodayCount > 0 && (
+        <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 shadow-sm">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-amber-900">
+                Private lesson{privateLessonDueTodayCount === 1 ? "" : "s"} due
+                ({privateLessonDueTodayCount})
+              </p>
+              <p className="text-sm text-amber-800 mt-0.5">
+                Showing lessons due yesterday or today (alert stays for 2 days).
+              </p>
+              <ul className="mt-2 space-y-1 text-sm text-amber-950">
+                {privateLessonDueList.slice(0, 8).map((r: any) => (
+                  <li key={r.id} className="flex flex-wrap gap-x-2">
+                    <span className="font-medium">{r.due_date}</span>
+                    <span>·</span>
+                    <span>{r.student_name || r.parent_name || "—"}</span>
+                    {r.teacher_name && (
+                      <span className="text-amber-700">Teacher: {r.teacher_name}</span>
+                    )}
+                    {r.campuses && (
+                      <span className="text-amber-700">
+                        ({Array.isArray(r.campuses) ? r.campuses[0]?.short_name : r.campuses?.short_name})
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {privateLessonDueTodayCount > 8 && (
+                <p className="text-xs text-amber-700 mt-1">
+                  +{privateLessonDueTodayCount - 8} more
+                </p>
+              )}
+              <Link
+                href="/private-lessons"
+                className="inline-flex mt-3 text-sm font-medium text-amber-900 underline underline-offset-2"
+              >
+                Open private lessons →
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Director: which secretaries are online / active */}
       {admin && (

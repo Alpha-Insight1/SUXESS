@@ -23,7 +23,10 @@ export async function POST(req: NextRequest) {
     }
 
     const profile = await getCurrentProfile();
-    if (!isAdmin(profile)) {
+    const body = await req.json().catch(() => ({}));
+    const purpose = String(body.purpose || "");
+    const allowBirthday = purpose === "birthday" && !!profile;
+    if (!isAdmin(profile) && !allowBirthday) {
       return NextResponse.json(
         { error: "Only admin can send bulk SMS" },
         { status: 403 }
@@ -38,7 +41,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
     const message = String(body.message || "").trim();
     const phones: string[] = Array.isArray(body.phones) ? body.phones : [];
 

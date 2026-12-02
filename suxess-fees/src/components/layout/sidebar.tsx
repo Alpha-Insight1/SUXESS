@@ -21,34 +21,31 @@ import {
   GraduationCap,
   ListChecks,
   Award,
+  Cake,
   LogOut,
   Menu,
   X,
   UserCheck,
-  MessageCircle,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { MessagesUnreadBadge } from "@/components/messages/unread-badge";
-import { useUnreadMessages } from "@/components/messages/unread-provider";
 
 type NavItem = {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   show?: "all" | "admin" | "main" | "tutorial";
-  badge?: "messages";
 };
 
 const navItems: NavItem[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard, show: "all" },
-  { href: "/messages", label: "Messages", icon: MessageCircle, show: "all", badge: "messages" },
   { href: "/attendance", label: "Daily Attendance", icon: UserCheck, show: "all" },
   { href: "/payments", label: "Record Payment", icon: CreditCard, show: "all" },
   { href: "/outstanding", label: "Outstanding", icon: AlertCircle, show: "main" },
   { href: "/fee-tracker", label: "Fees Tracker", icon: ListChecks, show: "main" },
   { href: "/scholarships", label: "Scholarships", icon: Award, show: "admin" },
   { href: "/students", label: "Students", icon: Users, show: "all" },
+  { href: "/birthdays", label: "Birthdays", icon: Cake, show: "main" },
   { href: "/receipts", label: "Receipts", icon: Receipt, show: "all" },
   { href: "/renewals", label: "Card Renewals", icon: CalendarClock, show: "tutorial" },
   { href: "/exam-register", label: "Exam Register", icon: ClipboardCheck, show: "all" },
@@ -78,7 +75,6 @@ export function Sidebar({
   const router = useRouter();
   const supabase = createClient();
   const [open, setOpen] = useState(false);
-  const { count: unreadCount } = useUnreadMessages();
 
   // Close drawer on route change (mobile)
   useEffect(() => {
@@ -172,7 +168,6 @@ export function Sidebar({
             >
               <item.icon className="w-5 h-5 shrink-0" />
               <span className="truncate flex-1">{item.label}</span>
-              {item.badge === "messages" && <MessagesUnreadBadge />}
             </Link>
           );
         })}
@@ -206,12 +201,7 @@ export function Sidebar({
         >
           <span className="relative block">
             <Menu className="w-6 h-6" />
-            {unreadCount > 0 && (
-              <span className="absolute -top-1.5 -right-2 min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            )}
-          </span>
+            </span>
         </button>
         <Image
           src="/logo.png"
