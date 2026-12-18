@@ -26,11 +26,15 @@ export default async function ContractPage({ params }: Props) {
       private_lessons (
         id,
         parent_name,
+        parent_phone,
+        parent_address,
         student_name,
         lesson_date,
         due_date,
+        contract_due_date,
         notes,
         amount_paid,
+        teachers,
         campuses ( name, short_name )
       )
     `
@@ -42,9 +46,12 @@ export default async function ContractPage({ params }: Props) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
         <div className="max-w-md text-center bg-white rounded-2xl shadow-sm border p-8">
-          <h1 className="text-xl font-bold text-gray-900 mb-2">Contract not found</h1>
+          <h1 className="text-xl font-bold text-gray-900 mb-2">
+            Contract not found
+          </h1>
           <p className="text-gray-500 text-sm">
-            This link is invalid or has been removed. Please contact the school office.
+            This link is invalid or has been removed. Please contact the school
+            office.
           </p>
         </div>
       </div>
@@ -52,6 +59,14 @@ export default async function ContractPage({ params }: Props) {
   }
 
   const lesson = contract.private_lessons as any;
+  const teachers: any[] = Array.isArray(lesson?.teachers) ? lesson.teachers : [];
+  const teacherExtra =
+    teachers.find(
+      (t) =>
+        (t.name || "").trim().toLowerCase() ===
+        (contract.teacher_name || "").trim().toLowerCase()
+    ) || teachers[0] || {};
+
   const expired =
     contract.status === "pending" &&
     contract.expires_at &&
@@ -62,12 +77,9 @@ export default async function ContractPage({ params }: Props) {
   return (
     <div className="min-h-screen bg-gray-100 py-6 px-3 sm:px-6">
       <div className="max-w-3xl mx-auto">
-        {/* Letterhead document */}
         <div className="bg-white shadow-lg rounded-sm overflow-hidden print:shadow-none">
-          {/* Top brand bar */}
           <div className="h-2 bg-gradient-to-r from-green-800 via-green-700 to-orange-500" />
 
-          {/* Header */}
           <div className="px-6 sm:px-10 pt-6 pb-4 border-b border-gray-100">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -94,7 +106,6 @@ export default async function ContractPage({ params }: Props) {
             </div>
           </div>
 
-          {/* Body */}
           <div className="px-6 sm:px-10 py-6 sm:py-8 text-sm text-gray-800 leading-relaxed">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
               <p className="text-xs text-gray-500">
@@ -115,6 +126,11 @@ export default async function ContractPage({ params }: Props) {
                   Teacher
                 </p>
                 <p className="font-semibold text-base">{contract.teacher_name}</p>
+                {teacherExtra.address && (
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {teacherExtra.address}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
@@ -126,31 +142,54 @@ export default async function ContractPage({ params }: Props) {
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
-                  Student / Parent
+                  Parent
                 </p>
-                <p className="font-medium">
-                  {lesson?.student_name || "—"}
-                  {lesson?.parent_name ? (
-                    <span className="text-gray-500 font-normal">
-                      {" "}
-                      (Parent: {lesson.parent_name})
-                    </span>
-                  ) : null}
+                <p className="font-medium">{lesson?.parent_name || "—"}</p>
+                {lesson?.parent_phone && (
+                  <p className="text-xs text-gray-500">{lesson.parent_phone}</p>
+                )}
+                {lesson?.parent_address && (
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {lesson.parent_address}
+                  </p>
+                )}
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
+                  Student
                 </p>
+                <p className="font-medium">{lesson?.student_name || "—"}</p>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
+                  Teaching day (weekly)
+                </p>
+                <p className="font-medium">{teacherExtra.teach_day || "—"}</p>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
+                  Teaching hours
+                </p>
+                <p className="font-medium">{teacherExtra.teach_hours || "—"}</p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
                   Lesson date
                 </p>
                 <p className="font-medium">
-                  {lesson?.lesson_date
-                    ? formatDate(lesson.lesson_date)
-                    : "—"}
-                  {lesson?.due_date ? (
-                    <span className="text-gray-500 font-normal text-xs block">
-                      Due: {formatDate(lesson.due_date)}
-                    </span>
-                  ) : null}
+                  {lesson?.lesson_date ? formatDate(lesson.lesson_date) : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
+                  Contract due
+                </p>
+                <p className="font-medium">
+                  {lesson?.contract_due_date
+                    ? formatDate(lesson.contract_due_date)
+                    : lesson?.due_date
+                      ? formatDate(lesson.due_date)
+                      : "—"}
                 </p>
               </div>
               {lesson?.campuses && (
@@ -169,7 +208,7 @@ export default async function ContractPage({ params }: Props) {
             <ol className="list-decimal list-inside space-y-2 mb-6 text-gray-700">
               <li>
                 The Teacher agrees to deliver the private lesson(s) professionally
-                and on the agreed date(s).
+                on the agreed day and hours each week.
               </li>
               <li>
                 Payment of{" "}
@@ -202,7 +241,6 @@ export default async function ContractPage({ params }: Props) {
               </div>
             )}
 
-            {/* Already signed */}
             {status === "approved" && (
               <div className="mt-6 border-t border-gray-200 pt-6">
                 <div className="flex flex-col sm:flex-row sm:items-end gap-6">
@@ -232,13 +270,6 @@ export default async function ContractPage({ params }: Props) {
                   </div>
                   <div className="text-right">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-100 text-green-800 text-sm font-semibold">
-                      <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                        <path
-                          fillRule="evenodd"
-                          d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
                       Approved
                     </span>
                   </div>
@@ -262,7 +293,6 @@ export default async function ContractPage({ params }: Props) {
             )}
           </div>
 
-          {/* Footer wave matching letterhead */}
           <div className="relative h-16 mt-4">
             <div
               className="absolute inset-0"

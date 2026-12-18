@@ -8,11 +8,31 @@ import { formatCurrency } from "@/lib/utils";
 import { SendContractButton } from "./contract-actions";
 
 type Campus = { id: string; name: string; short_name?: string | null };
-type TeacherRow = { name: string; amount: string; phone: string };
+type TeacherRow = {
+  name: string;
+  amount: string;
+  phone: string;
+  address: string;
+  teach_day: string;
+  teach_hours: string;
+};
+
+const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+];
 
 function randomToken() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
-    return crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+    return (
+      crypto.randomUUID().replace(/-/g, "") +
+      crypto.randomUUID().replace(/-/g, "").slice(0, 8)
+    );
   }
   return (
     Math.random().toString(36).slice(2) +
@@ -20,6 +40,15 @@ function randomToken() {
     Date.now().toString(36)
   );
 }
+
+const emptyTeacher = (): TeacherRow => ({
+  name: "",
+  amount: "",
+  phone: "",
+  address: "",
+  teach_day: "",
+  teach_hours: "",
+});
 
 export function PrivateLessonForm({
   campuses,
@@ -30,20 +59,19 @@ export function PrivateLessonForm({
 }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [teachers, setTeachers] = useState<TeacherRow[]>([
-    { name: "", amount: "", phone: "" },
-  ]);
+  const [teachers, setTeachers] = useState<TeacherRow[]>([emptyTeacher()]);
   const [form, setForm] = useState({
     parent_name: "",
     parent_phone: "",
+    parent_address: "",
     student_name: "",
     amount_paid: "",
     lesson_date: new Date().toISOString().slice(0, 10),
     due_date: "",
+    contract_due_date: "",
     notes: "",
     campus_id: lockedCampusId || campuses[0]?.id || "",
   });
-  // After save: show send-contract panel
   const [createdContracts, setCreatedContracts] = useState<
     { token: string; teacherName: string; teacherPhone: string | null }[] | null
   >(null);
@@ -59,14 +87,16 @@ export function PrivateLessonForm({
   const profit = paid - teacherTotal;
 
   const resetForm = () => {
-    setTeachers([{ name: "", amount: "", phone: "" }]);
+    setTeachers([emptyTeacher()]);
     setForm({
       parent_name: "",
       parent_phone: "",
+      parent_address: "",
       student_name: "",
       amount_paid: "",
       lesson_date: new Date().toISOString().slice(0, 10),
       due_date: "",
+      contract_due_date: "",
       notes: "",
       campus_id: lockedCampusId || campuses[0]?.id || "",
     });
@@ -83,6 +113,9 @@ export function PrivateLessonForm({
         name: t.name.trim(),
         amount: Number(t.amount) || 0,
         phone: t.phone.trim() || null,
+        address: t.address.trim() || null,
+        teach_day: t.teach_day.trim() || null,
+        teach_hours: t.teach_hours.trim() || null,
       }))
       .filter((t) => t.name);
     if (cleanTeachers.length === 0) {
@@ -102,13 +135,15 @@ export function PrivateLessonForm({
       .insert({
         parent_name: form.parent_name.trim(),
         parent_phone: form.parent_phone || null,
+        parent_address: form.parent_address.trim() || null,
         student_name: form.student_name || null,
         amount_paid: paid,
         teacher_name: cleanTeachers.map((t) => t.name).join(", "),
         teacher_amount: teacherSum,
-        teachers: cleanTeachers.map(({ name, amount }) => ({ name, amount })),
+        teachers: cleanTeachers,
         lesson_date: form.lesson_date,
         due_date: form.due_date || null,
+        contract_due_date: form.contract_due_date || null,
         notes: form.notes || null,
         campus_id: form.campus_id || null,
         created_by: userData.user?.id || null,
@@ -122,7 +157,6 @@ export function PrivateLessonForm({
       return;
     }
 
-    // Create one contract per teacher
     const contractRows = cleanTeachers.map((t) => ({
       private_lesson_id: lesson.id,
       teacher_name: t.name,
@@ -140,7 +174,6 @@ export function PrivateLessonForm({
     setLoading(false);
 
     if (cErr) {
-      // Lesson saved but contracts failed — still close and refresh
       console.error(cErr);
       alert(
         "Lesson saved, but contracts could not be created. You can still view the lesson."
@@ -183,7 +216,7 @@ export function PrivateLessonForm({
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-5 py-4 border-b sticky top-0 bg-white z-10">
               <h2 className="text-lg font-semibold">
                 {createdContracts ? "Contracts ready" : "Private lesson"}
@@ -193,7 +226,6 @@ export function PrivateLessonForm({
               </button>
             </div>
 
-            {/* Post-save: send contracts */}
             {createdContracts ? (
               <div className="p-5 space-y-4">
                 <div className="flex items-start gap-3 bg-green-50 border border-green-100 rounded-xl p-3">
@@ -208,12 +240,8 @@ export function PrivateLessonForm({
                     </p>
                   </div>
                 </div>
-
                 {createdContracts.map((c, i) => (
-                  <div
-                    key={c.token}
-                    className="border rounded-xl p-3 space-y-2"
-                  >
+                  <div key={c.token} className="border rounded-xl p-3 space-y-2">
                     <p className="text-sm font-medium text-gray-900">
                       {i + 1}. {c.teacherName}
                     </p>
@@ -224,7 +252,6 @@ export function PrivateLessonForm({
                     />
                   </div>
                 ))}
-
                 <button
                   type="button"
                   onClick={closeAll}
@@ -237,9 +264,7 @@ export function PrivateLessonForm({
               <form onSubmit={save} className="p-5 space-y-4">
                 {!lockedCampusId && campuses.length > 1 && (
                   <div>
-                    <label className="block text-sm font-medium mb-1">
-                      Campus
-                    </label>
+                    <label className="block text-sm font-medium mb-1">Campus</label>
                     <select
                       value={form.campus_id}
                       onChange={(e) =>
@@ -256,19 +281,34 @@ export function PrivateLessonForm({
                   </div>
                 )}
 
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Parent name *
-                  </label>
-                  <input
-                    required
-                    value={form.parent_name}
-                    onChange={(e) =>
-                      setForm({ ...form, parent_name: e.target.value })
-                    }
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium mb-1">
+                      Parent name *
+                    </label>
+                    <input
+                      required
+                      value={form.parent_name}
+                      onChange={(e) =>
+                        setForm({ ...form, parent_name: e.target.value })
+                      }
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1">
+                      Student name
+                    </label>
+                    <input
+                      value={form.student_name}
+                      onChange={(e) =>
+                        setForm({ ...form, student_name: e.target.value })
+                      }
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                    />
+                  </div>
                 </div>
+
                 <div>
                   <label className="block text-sm font-medium mb-1">
                     Parent phone
@@ -282,18 +322,21 @@ export function PrivateLessonForm({
                     className="w-full border rounded-lg px-3 py-2 text-sm"
                   />
                 </div>
+
                 <div>
                   <label className="block text-sm font-medium mb-1">
-                    Student name
+                    Parent address
                   </label>
                   <input
-                    value={form.student_name}
+                    value={form.parent_address}
                     onChange={(e) =>
-                      setForm({ ...form, student_name: e.target.value })
+                      setForm({ ...form, parent_address: e.target.value })
                     }
+                    placeholder="House address for the contract"
                     className="w-full border rounded-lg px-3 py-2 text-sm"
                   />
                 </div>
+
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium mb-1">
@@ -324,44 +367,52 @@ export function PrivateLessonForm({
                     />
                   </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1">
-                    Due date (optional)
-                  </label>
-                  <input
-                    type="date"
-                    value={form.due_date}
-                    onChange={(e) =>
-                      setForm({ ...form, due_date: e.target.value })
-                    }
-                    className="w-full border rounded-lg px-3 py-2 text-sm"
-                  />
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium mb-1">
+                      Payment due date
+                    </label>
+                    <input
+                      type="date"
+                      value={form.due_date}
+                      onChange={(e) =>
+                        setForm({ ...form, due_date: e.target.value })
+                      }
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1">
+                      Contract due date
+                    </label>
+                    <input
+                      type="date"
+                      value={form.contract_due_date}
+                      onChange={(e) =>
+                        setForm({ ...form, contract_due_date: e.target.value })
+                      }
+                      className="w-full border rounded-lg px-3 py-2 text-sm"
+                    />
+                  </div>
                 </div>
 
-                {/* Teachers */}
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-sm font-medium">
-                      Teachers *
-                    </label>
+                    <label className="block text-sm font-medium">Teachers *</label>
                     <button
                       type="button"
-                      onClick={() =>
-                        setTeachers([
-                          ...teachers,
-                          { name: "", amount: "", phone: "" },
-                        ])
-                      }
+                      onClick={() => setTeachers([...teachers, emptyTeacher()])}
                       className="text-xs text-brand-green font-medium flex items-center gap-0.5"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add teacher
                     </button>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-3">
                     {teachers.map((t, i) => (
                       <div
                         key={i}
-                        className="border rounded-lg p-2 space-y-1.5 bg-gray-50"
+                        className="border rounded-lg p-2.5 space-y-1.5 bg-gray-50"
                       >
                         <div className="flex gap-1.5">
                           <input
@@ -392,9 +443,7 @@ export function PrivateLessonForm({
                             <button
                               type="button"
                               onClick={() =>
-                                setTeachers(
-                                  teachers.filter((_, j) => j !== i)
-                                )
+                                setTeachers(teachers.filter((_, j) => j !== i))
                               }
                               className="p-1.5 text-red-600"
                             >
@@ -412,6 +461,47 @@ export function PrivateLessonForm({
                           placeholder="Teacher WhatsApp (optional)"
                           className="w-full border rounded-lg px-2 py-1.5 text-sm bg-white"
                         />
+                        <input
+                          value={t.address}
+                          onChange={(e) => {
+                            const next = [...teachers];
+                            next[i] = { ...next[i], address: e.target.value };
+                            setTeachers(next);
+                          }}
+                          placeholder="Teacher address"
+                          className="w-full border rounded-lg px-2 py-1.5 text-sm bg-white"
+                        />
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <select
+                            value={t.teach_day}
+                            onChange={(e) => {
+                              const next = [...teachers];
+                              next[i] = { ...next[i], teach_day: e.target.value };
+                              setTeachers(next);
+                            }}
+                            className="border rounded-lg px-2 py-1.5 text-sm bg-white"
+                          >
+                            <option value="">Day each week</option>
+                            {WEEKDAYS.map((d) => (
+                              <option key={d} value={d}>
+                                {d}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            value={t.teach_hours}
+                            onChange={(e) => {
+                              const next = [...teachers];
+                              next[i] = {
+                                ...next[i],
+                                teach_hours: e.target.value,
+                              };
+                              setTeachers(next);
+                            }}
+                            placeholder="Hours e.g. 4pm–6pm"
+                            className="border rounded-lg px-2 py-1.5 text-sm bg-white"
+                          />
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -431,16 +521,14 @@ export function PrivateLessonForm({
                   <label className="block text-sm font-medium mb-1">Notes</label>
                   <input
                     value={form.notes}
-                    onChange={(e) =>
-                      setForm({ ...form, notes: e.target.value })
-                    }
+                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
                     className="w-full border rounded-lg px-3 py-2 text-sm"
                   />
                 </div>
 
                 <p className="text-[11px] text-gray-400">
-                  A contract will be generated for each teacher. You can send
-                  them a signing link after saving.
+                  A contract is generated for each teacher with parent, student,
+                  addresses, weekly day, hours, and due dates.
                 </p>
 
                 <button
