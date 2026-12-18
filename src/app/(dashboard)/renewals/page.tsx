@@ -150,7 +150,7 @@ export default async function RenewalsPage() {
       );
     }
     return (
-      <div className="overflow-x-auto">
+      <div className="overflow-auto max-h-[32rem]">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-gray-600">
             <tr>

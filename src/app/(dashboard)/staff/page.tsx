@@ -146,7 +146,7 @@ export default async function StaffPage({
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[32rem]">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-gray-600">
               <tr>

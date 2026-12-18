@@ -96,7 +96,7 @@ export default async function ScholarshipsPage() {
               Approving subtracts that amount from school income.
             </p>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[32rem]">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-gray-600">
                 <tr>
@@ -152,7 +152,7 @@ export default async function ScholarshipsPage() {
         <div className="px-5 py-3 border-b bg-blue-50">
           <h2 className="font-semibold text-blue-950">Active</h2>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[32rem]">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-gray-600">
               <tr>

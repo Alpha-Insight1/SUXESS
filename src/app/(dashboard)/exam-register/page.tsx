@@ -234,7 +234,7 @@ export default async function ExamRegisterPage({
       </div>
 
       <div className="bg-white rounded-xl border shadow-sm overflow-hidden mb-6">
-        <div className="overflow-x-auto">
+        <div className="overflow-auto max-h-[32rem]">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-gray-600">
               <tr>
