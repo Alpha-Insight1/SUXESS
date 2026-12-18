@@ -1,54 +1,42 @@
-# Private Lessons Contracts — Installation
+# UI Update — Collapsible Sidebar + Global Student Search
 
-## 1. Run the migration (Supabase SQL Editor)
+## What this adds
 
-Copy and run the full contents of:
+1. **Collapsible sidebar (desktop)**  
+   - Click **Collapse** at the bottom of the sidebar (or the chevron when collapsed).  
+   - Sidebar shrinks to icon-only so the main area gets more space.  
+   - Preference is remembered in the browser (`localStorage`).
+
+2. **Global student search (top of every dashboard page)**  
+   - Search bar sticky at the top of the main area.  
+   - Type name, admission number, parent name, or phone (min 2 characters).  
+   - Live results → click (or Enter) to open the **full student profile**.  
+   - Keyboard: `⌘K` / `Ctrl+K` focuses the search; ↑↓ navigate; Enter opens; Esc closes.  
+   - Secretaries only see students on their campus; admins see all.
+
+3. **Private Lessons** menu item is available on **all branches** (`show: "all"`).
+
+## Files to copy into your project
 
 ```
-migration-private-lesson-contracts.sql
+src/components/layout/sidebar.tsx              ← replace
+src/components/layout/dashboard-shell.tsx      ← NEW
+src/components/students/global-student-search.tsx  ← NEW
+src/app/(dashboard)/layout.tsx                 ← replace
 ```
 
-## 2. Copy files into your project
-
-Merge these paths into your existing `suxess-fees` project (overwrite when the file already exists):
-
-```
-src/middleware.ts                          ← allows /contract/* without login
-src/components/layout/sidebar.tsx          ← Private Lessons visible on ALL branches
-src/app/(dashboard)/private-lessons/page.tsx
-src/components/private-lessons/private-lesson-form.tsx
-src/components/private-lessons/contract-actions.tsx      ← NEW
-src/components/private-lessons/contract-sign-form.tsx    ← NEW
-src/app/contract/[token]/page.tsx                      ← NEW (public page)
-public/letterhead.png                                    ← school letterhead (optional asset)
-```
-
-## 3. Deploy
+## Deploy
 
 ```bash
+# after copying files
 git add .
-git commit -m "Private lesson contracts + open to all branches"
+git commit -m "Collapsible sidebar + global student search"
 git push
 ```
 
-## How secretaries use it
+No database migration required for this UI update.
 
-1. Open **Private Lessons** (now available on every campus).
-2. Tap **Record private lesson**.
-3. Fill parent/student details and add teacher(s).
-   - Optionally enter each teacher's WhatsApp number.
-4. Tap **Save & create contracts**.
-5. On the next screen, for each teacher:
-   - **WhatsApp teacher** — opens WhatsApp with the signing link, or
-   - **Copy link** — paste anywhere.
-6. Teacher opens the link on their phone → sees the letterhead contract → draws signature → taps **Approve**.
-7. Back in the app, the table shows **Signed** (green) or **Pending** (amber).
-   - Pending contracts still show WhatsApp / Copy link buttons.
-   - Signed ones have a **View** link to the signed contract.
+## If you also installed Private Lesson Contracts
 
-## Notes
-
-- Contract links expire after 14 days (changeable in the migration).
-- The public `/contract/[token]` page does not require login.
-- Letterhead address/phone on the contract matches the design you provided:
-  14 Association Avenue, Alhaji Agba, Magboro · 0906 000 8667
+Apply that package first (migration + contract files), then this UI package.
+Both touch `sidebar.tsx` — this package’s version already has Private Lessons on all campuses.

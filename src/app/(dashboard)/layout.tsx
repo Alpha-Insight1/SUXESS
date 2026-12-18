@@ -1,7 +1,7 @@
-import { Sidebar } from "@/components/layout/sidebar";
+import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { PrivacyModeButton, PrivacyModeInit } from "@/components/layout/privacy-mode";
 import { FloatingAssist } from "@/components/layout/floating-assist";
-import { getCurrentProfile, isAdmin } from "@/lib/auth";
+import { getCurrentProfile, isAdmin, campusFilter } from "@/lib/auth";
 import { ActivityHeartbeat } from "@/components/layout/activity-heartbeat";
 
 function campusKind(profile: Awaited<ReturnType<typeof getCurrentProfile>>) {
@@ -19,7 +19,6 @@ function campusKind(profile: Awaited<ReturnType<typeof getCurrentProfile>>) {
     label.includes("main") ||
     label.includes("school") ||
     (!isTutorial && profile?.role === "secretary" && !!profile?.campus_id);
-  // Non-main secretary with a campus → tutorial menus
   const forceTutorial =
     profile?.role === "secretary" &&
     !!profile?.campus_id &&
@@ -39,6 +38,7 @@ export default async function DashboardLayout({
   const profile = await getCurrentProfile();
   const admin = isAdmin(profile);
   const { isTutorial, isMain } = campusKind(profile);
+  const lockedCampusId = campusFilter(profile);
 
   const roleLabel = admin
     ? "Admin"
@@ -49,32 +49,27 @@ export default async function DashboardLayout({
     profile?.campuses?.short_name || profile?.campuses?.name || undefined;
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <DashboardShell
+      roleLabel={roleLabel}
+      campusLabel={campusLabel}
+      isAdminUser={admin}
+      isMainCampus={admin ? true : isMain}
+      isTutorialCampus={admin ? true : isTutorial}
+      lockedCampusId={lockedCampusId}
+    >
       <ActivityHeartbeat />
-      <Sidebar
-        roleLabel={roleLabel}
-        campusLabel={campusLabel}
-        isAdminUser={admin}
-        isMainCampus={admin ? true : isMain}
-        isTutorialCampus={admin ? true : isTutorial}
-      />
-      {/* pt-14 = mobile top bar; lg:ml-64 = desktop sidebar */}
-      <main className="pt-14 lg:pt-0 lg:ml-64 min-h-screen">
-        <div className="p-4 sm:p-6 lg:p-8 max-w-[100vw] overflow-x-hidden">
-          {admin && (
-            <div className="flex justify-end mb-3">
-              <PrivacyModeButton />
-            </div>
-          )}
-          <PrivacyModeInit />
-          {children}
-          <p className="text-center text-[11px] text-gray-400 mt-10 pb-4">
-            Suxess Fees · Built by{" "}
-            <span className="font-medium text-gray-500">Alpha Insight</span>
-          </p>
+      {admin && (
+        <div className="flex justify-end mb-3">
+          <PrivacyModeButton />
         </div>
-      </main>
-      <FloatingAssist isAdmin={!!admin} />
-    </div>
+      )}
+      <PrivacyModeInit />
+      {children}
+      <p className="text-center text-[11px] text-gray-400 mt-10 pb-4">
+        Suxess Fees · Built by{" "}
+        <span className="font-medium text-gray-500">Alpha Insight</span>
+      </p>
+      <FloatingAssist />
+    </DashboardShell>
   );
 }
