@@ -69,7 +69,7 @@ export default async function DashboardLayout({
         Suxess Fees · Built by{" "}
         <span className="font-medium text-gray-500">Alpha Insight</span>
       </p>
-      <FloatingAssist />
+      <FloatingAssist isAdmin={admin} />
     </DashboardShell>
   );
 }
