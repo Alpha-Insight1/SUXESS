@@ -1,106 +1,122 @@
-# Suxess Fees — Complete Update (UI + Contracts)
+# Suxess Fees – School Payment Tracker
 
-## Why you may not have seen changes last time
+Web app for **Suxess Schools** (Main + Arepo + Ofada Mowe) to track student fee payments.
 
-The zip only contains **replacement files**. You must:
+## Features
 
-1. **Copy** each file into the matching path inside your real project (usually the folder that has `package.json` and `src/`).
-2. **Commit and push** from that project.
-3. For contracts: **run the SQL migration** in Supabase (UI alone will not create the contracts table).
+- Multi-campus support (Suxess Schools, Suxess Tutorial – Arepo, Suxess Tutorial – Ofada Mowe)
+- Student management
+- Record payments (cash, transfer, POS, etc.)
+- Automatic outstanding balance calculation
+- Printable receipts with school logo
+- WhatsApp quick link for debtors
+- Admin-only access
 
-If you only uploaded the zip as a release asset or extracted it next to the repo without merging, the live app will not change.
+## Tech Stack
 
----
+- **Frontend**: Next.js 15 (App Router) + TypeScript + Tailwind CSS
+- **Backend**: Supabase (Auth + PostgreSQL)
+- **Deploy**: Vercel (frontend) + Supabase (database)
 
-## Project root
+## Deployment Guide
 
-Your Next.js app root is the folder that contains:
+### 1. Create Supabase Project
 
-- `package.json`
-- `src/`
-- `public/`
+1. Go to [supabase.com](https://supabase.com) → New Project
+2. Copy the **Project URL** and **anon public key**
+3. Open **SQL Editor** and run the entire content of `supabase-schema.sql`
+4. Go to **Authentication → Users** and create your first admin user (email + password)
 
-All paths below are relative to that folder.
-
----
-
-## Step 1 — Database (contracts only)
-
-In **Supabase → SQL Editor**, run the full file:
-
-```
-sql/migration-private-lesson-contracts.sql
-```
-
-Skip this only if you already ran it successfully.
-
----
-
-## Step 2 — Copy these files (overwrite existing)
-
-```
-src/middleware.ts
-src/app/(dashboard)/layout.tsx
-src/app/(dashboard)/private-lessons/page.tsx
-src/components/layout/sidebar.tsx
-src/components/layout/dashboard-shell.tsx          ← NEW
-src/components/students/global-student-search.tsx  ← NEW
-src/components/private-lessons/private-lesson-form.tsx
-src/components/private-lessons/contract-actions.tsx       ← NEW
-src/components/private-lessons/contract-sign-form.tsx     ← NEW
-src/app/contract/[token]/page.tsx                       ← NEW
-public/letterhead.png                                     ← optional
-```
-
-On Mac/Linux from the extracted folder (with your project path set):
+### 2. Local Setup
 
 ```bash
-# Example — adjust PROJECT path
-PROJECT="/path/to/your/suxess-fees"
-
-cp src/middleware.ts "$PROJECT/src/"
-cp src/app/\(dashboard\)/layout.tsx "$PROJECT/src/app/(dashboard)/"
-cp src/app/\(dashboard\)/private-lessons/page.tsx "$PROJECT/src/app/(dashboard)/private-lessons/"
-mkdir -p "$PROJECT/src/app/contract/[token]"
-cp src/app/contract/\[token\]/page.tsx "$PROJECT/src/app/contract/[token]/"
-cp src/components/layout/sidebar.tsx "$PROJECT/src/components/layout/"
-cp src/components/layout/dashboard-shell.tsx "$PROJECT/src/components/layout/"
-mkdir -p "$PROJECT/src/components/students" "$PROJECT/src/components/private-lessons"
-cp src/components/students/global-student-search.tsx "$PROJECT/src/components/students/"
-cp src/components/private-lessons/*.tsx "$PROJECT/src/components/private-lessons/"
-cp public/letterhead.png "$PROJECT/public/" 2>/dev/null || true
+git clone <your-repo>
+cd suxess-fees
+npm install
+cp .env.example .env.local
 ```
 
----
+Edit `.env.local`:
 
-## Step 3 — Commit and push
+```
+NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+```
 
 ```bash
-cd /path/to/your/suxess-fees
-git status   # you should see the files above as modified/new
-git add src/ public/letterhead.png
-git commit -m "Collapsible sidebar, global student search, private lesson contracts"
-git push
+npm run dev
 ```
 
-Wait for Vercel/Cloudflare to finish deploying, then hard-refresh the site (Ctrl+Shift+R).
+Open http://localhost:3000
 
----
+### 3. Deploy to Vercel
 
-## What you should see after deploy
+1. Push the code to GitHub
+2. Go to [vercel.com](https://vercel.com) → New Project → Import the repo
+3. Add the same two environment variables
+4. Deploy
 
-| Feature | Where to look |
-|--------|----------------|
-| **Collapse sidebar** | Desktop: bottom of green sidebar → “Collapse” (chevron when collapsed) |
-| **Student search** | Sticky bar at the **top** of every dashboard page |
-| **Private lessons all branches** | Menu shows Private Lessons on Arepo/Ofada too |
-| **Contracts** | Record a private lesson → after save, WhatsApp / Copy link; teacher signs on phone |
+That’s it. Your app will be live.
 
----
+## Project Structure
 
-## Quick checks if still no change
+```
+src/
+├── app/
+│   ├── (auth)/login/          # Login page
+│   └── (dashboard)/           # Protected pages
+│       ├── page.tsx           # Dashboard
+│       ├── students/
+│       ├── payments/
+│       ├── outstanding/
+│       └── receipts/
+├── components/
+├── lib/supabase/
+└── types/
+```
 
-1. `git status` / last commit on the deploy branch — are these files in the commit?
-2. Deploy log — did the new build succeed?
-3. Browser hard refresh / try private window.
-4. Confirm you edited the same repo/branch that production deploys from.
+## Logo
+
+School logo is at `public/logo.png`.
+
+## License
+
+Private – for Suxess Schools use only.
+
+## New features (attendance + messages)
+
+After deploying code, run in Supabase SQL Editor:
+
+1. `migration-daily-attendance-messages.sql` — creates `daily_attendance`, chat tables, and RLS.
+2. Storage: create a **public** bucket named `chat-voice` (Storage → New bucket). Allow authenticated users to upload and public/authenticated read.
+
+### Daily attendance
+- Secretaries: **Daily Attendance** in the sidebar — enter how many students were present today.
+- Director: top of the Dashboard shows present counts for each branch for today.
+
+### Card renewals
+- Long lists (Still valid, Due today, Expired, Older expired) are **collapsible** so the page stays neat. Urgent lists open by default when short.
+
+### Messages
+- **Messages** in the sidebar (all users).
+- Director can start a chat with any secretary; text + voice notes.
+- Realtime updates via Supabase Realtime (enable replication on `chat_messages` if needed).
+
+### Attendance (Main vs Tutorial)
+- **Suxess School (Main)** secretary: enter **present count per class**. Totals + class breakdown show on the director dashboard.
+- **Arepo / Ofada Mowe**: single total only (unchanged).
+- Run `migration-attendance-class-breakdown.sql` to add the `class_breakdown` JSON column.
+
+### Message read status
+- Unread badge on **Messages** in the sidebar and in the chat list.
+- On your own messages: single check = sent, double check + “Seen” = the other person opened the chat.
+- Enable Realtime on `chat_messages` and `chat_participants` in Supabase for live updates.
+
+
+## Alpha (Director AI)
+
+Admin-only assistant at **/ai**.
+
+- Answers from **live Supabase data** (card renewals by branch, attendance, payments, outstanding, exams, students).
+- Works **without** an API key via built-in data tools.
+- For natural chat, set `XAI_API_KEY` (Grok) or `OPENAI_API_KEY` in `.env.local` / Vercel.
