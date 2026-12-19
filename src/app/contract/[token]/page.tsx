@@ -6,6 +6,33 @@ export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ token: string }> };
 
+function Field({
+  label,
+  value,
+}: {
+  label: string;
+  value?: string | null;
+}) {
+  const display = (value && String(value).trim()) || "—";
+  const empty = display === "—";
+  return (
+    <div>
+      <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
+        {label}
+      </p>
+      <p
+        className={
+          empty
+            ? "font-medium text-gray-400 italic"
+            : "font-medium text-gray-900"
+        }
+      >
+        {display}
+      </p>
+    </div>
+  );
+}
+
 export default async function ContractPage({ params }: Props) {
   const { token } = await params;
   const supabase = await createClient();
@@ -17,11 +44,24 @@ export default async function ContractPage({ params }: Props) {
       id,
       teacher_name,
       teacher_amount,
+      teacher_phone,
+      teacher_address,
+      teach_days,
+      teach_hours,
+      parent_name,
+      parent_phone,
+      parent_address,
+      student_name,
+      lesson_date,
+      contract_due_date,
+      campus_label,
+      notes,
       status,
       signed_at,
       signed_name,
       signature_data,
       expires_at,
+      used_at,
       contract_token,
       private_lessons (
         id,
@@ -65,11 +105,43 @@ export default async function ContractPage({ params }: Props) {
       (t) =>
         (t.name || "").trim().toLowerCase() ===
         (contract.teacher_name || "").trim().toLowerCase()
-    ) || teachers[0] || {};
+    ) ||
+    teachers[0] ||
+    {};
 
-  const teachDaysLabel = Array.isArray(teacherExtra.teach_days) && teacherExtra.teach_days.length
-    ? teacherExtra.teach_days.join(", ")
-    : teacherExtra.teach_day || "—";
+  // Prefer snapshot columns on the contract (public-safe). Fall back to lesson join if staff is logged in.
+  const parentName =
+    contract.parent_name || lesson?.parent_name || null;
+  const parentPhone =
+    contract.parent_phone || lesson?.parent_phone || null;
+  const parentAddress =
+    contract.parent_address || lesson?.parent_address || null;
+  const studentName =
+    contract.student_name || lesson?.student_name || null;
+  const lessonDate =
+    contract.lesson_date || lesson?.lesson_date || null;
+  const contractDue =
+    contract.contract_due_date ||
+    lesson?.contract_due_date ||
+    lesson?.due_date ||
+    null;
+  const campusLabel =
+    contract.campus_label ||
+    lesson?.campuses?.short_name ||
+    lesson?.campuses?.name ||
+    null;
+  const notes = contract.notes || lesson?.notes || null;
+
+  const teachDays =
+    contract.teach_days ||
+    (Array.isArray(teacherExtra.teach_days) && teacherExtra.teach_days.length
+      ? teacherExtra.teach_days.join(", ")
+      : teacherExtra.teach_day) ||
+    null;
+  const teachHours =
+    contract.teach_hours || teacherExtra.teach_hours || null;
+  const teacherAddress =
+    contract.teacher_address || teacherExtra.address || null;
 
   const expired =
     contract.status === "pending" &&
@@ -77,7 +149,65 @@ export default async function ContractPage({ params }: Props) {
     new Date(contract.expires_at) < new Date();
 
   const status = expired ? "expired" : contract.status;
+  const alreadyUsed =
+    status === "approved" ||
+    status === "rejected" ||
+    !!contract.used_at ||
+    expired;
 
+  // ——— One-time link: after sign / expire, do not show the full contract again ———
+  if (alreadyUsed) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50 p-6">
+        <div className="max-w-md w-full bg-white rounded-2xl shadow-sm border p-8 text-center">
+          <div className="mx-auto w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+            <span className="text-2xl" aria-hidden>
+              {status === "approved" ? "✓" : "✕"}
+            </span>
+          </div>
+          <h1 className="text-xl font-bold text-gray-900 mb-2">
+            {status === "approved"
+              ? "This contract was already signed"
+              : status === "expired"
+                ? "This link has expired"
+                : "This link is no longer available"}
+          </h1>
+          <p className="text-gray-500 text-sm leading-relaxed">
+            {status === "approved" ? (
+              <>
+                Thank you
+                {contract.signed_name ? (
+                  <>
+                    , <strong>{contract.signed_name}</strong>
+                  </>
+                ) : null}
+                . Your approval was recorded
+                {contract.signed_at
+                  ? ` on ${new Date(contract.signed_at).toLocaleString("en-NG")}`
+                  : ""}
+                . This link was for one-time use only and cannot be opened again.
+              </>
+            ) : status === "expired" ? (
+              <>
+                The signing period for this agreement has ended. Please contact
+                the school office for a new link if needed.
+              </>
+            ) : (
+              <>
+                This contract link can no longer be used. Please contact the
+                school office if you need help.
+              </>
+            )}
+          </p>
+          <p className="mt-6 text-xs text-gray-400">
+            Suxess High School · Private Lesson Contract
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // ——— Pending: show full contract for signing ———
   return (
     <div className="min-h-screen bg-gray-100 py-6 px-3 sm:px-6">
       <div className="max-w-3xl mx-auto">
@@ -115,7 +245,9 @@ export default async function ContractPage({ params }: Props) {
               <p className="text-xs text-gray-500">
                 Ref: PLC-{String(contract.id).slice(0, 8).toUpperCase()}
               </p>
-              <StatusBadge status={status} />
+              <span className="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+                Awaiting signature · one-time link
+              </span>
             </div>
 
             <p className="mb-4">
@@ -125,17 +257,7 @@ export default async function ContractPage({ params }: Props) {
             </p>
 
             <div className="grid sm:grid-cols-2 gap-4 mb-6 bg-gray-50 rounded-xl p-4 border border-gray-100">
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
-                  Teacher
-                </p>
-                <p className="font-semibold text-base">{contract.teacher_name}</p>
-                {teacherExtra.address && (
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    {teacherExtra.address}
-                  </p>
-                )}
-              </div>
+              <Field label="Teacher" value={contract.teacher_name} />
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
                   Agreed payment
@@ -144,157 +266,68 @@ export default async function ContractPage({ params }: Props) {
                   {formatCurrency(Number(contract.teacher_amount || 0))}
                 </p>
               </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
-                  Parent
-                </p>
-                <p className="font-medium">{lesson?.parent_name || "—"}</p>
-                {lesson?.parent_phone && (
-                  <p className="text-xs text-gray-500">{lesson.parent_phone}</p>
-                )}
-                {lesson?.parent_address && (
-                  <p className="text-xs text-gray-500 mt-0.5">
-                    {lesson.parent_address}
-                  </p>
-                )}
+              <Field label="Teacher address" value={teacherAddress} />
+              <Field label="Teacher phone" value={contract.teacher_phone} />
+              <Field label="Parent" value={parentName} />
+              <Field label="Student" value={studentName} />
+              <Field label="Parent phone" value={parentPhone} />
+              <Field label="Parent address" value={parentAddress} />
+              <Field label="Teaching day(s) each week" value={teachDays} />
+              <Field label="Teaching hours" value={teachHours} />
+              <Field
+                label="Lesson date"
+                value={lessonDate ? formatDate(String(lessonDate)) : null}
+              />
+              <Field
+                label="Contract due"
+                value={contractDue ? formatDate(String(contractDue)) : null}
+              />
+              <div className="sm:col-span-2">
+                <Field label="Campus" value={campusLabel} />
               </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
-                  Student
-                </p>
-                <p className="font-medium">{lesson?.student_name || "—"}</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
-                  Teaching day(s) each week
-                </p>
-                <p className="font-medium">{teachDaysLabel}</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
-                  Teaching hours
-                </p>
-                <p className="font-medium">{teacherExtra.teach_hours || "—"}</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
-                  Lesson date
-                </p>
-                <p className="font-medium">
-                  {lesson?.lesson_date ? formatDate(lesson.lesson_date) : "—"}
-                </p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
-                  Contract due
-                </p>
-                <p className="font-medium">
-                  {lesson?.contract_due_date
-                    ? formatDate(lesson.contract_due_date)
-                    : lesson?.due_date
-                      ? formatDate(lesson.due_date)
-                      : "—"}
-                </p>
-              </div>
-              {lesson?.campuses && (
-                <div className="sm:col-span-2">
-                  <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
-                    Campus
-                  </p>
-                  <p className="font-medium">
-                    {lesson.campuses.short_name || lesson.campuses.name}
-                  </p>
-                </div>
-              )}
             </div>
 
             <h2 className="font-semibold text-green-800 mb-2">Terms</h2>
             <ol className="list-decimal list-inside space-y-2 mb-6 text-gray-700">
               <li>
-                The Teacher agrees to deliver the private lesson(s) professionally
-                on the agreed day and hours each week.
+                The Teacher agrees to deliver the private lesson(s)
+                professionally on the agreed day(s) and hours each week.
               </li>
               <li>
                 Payment of{" "}
                 <strong>
                   {formatCurrency(Number(contract.teacher_amount || 0))}
                 </strong>{" "}
-                will be made by the School according to its normal payment schedule
-                after the lesson has been delivered.
+                will be made by the School according to its normal payment
+                schedule after the lesson has been delivered.
               </li>
               <li>
-                The Teacher shall maintain appropriate conduct and confidentiality
-                regarding student information.
+                The Teacher shall maintain appropriate conduct and
+                confidentiality regarding student information.
               </li>
               <li>
-                This agreement covers only the private lesson engagement described
-                above and does not constitute permanent employment.
+                This agreement covers only the private lesson engagement
+                described above and does not constitute permanent employment.
               </li>
               <li>
                 By signing below, the Teacher confirms they have read and accept
-                these terms.
+                these terms. This link can be used only once.
               </li>
             </ol>
 
-            {lesson?.notes && (
+            {notes && (
               <div className="mb-6 p-3 bg-amber-50 border border-amber-100 rounded-lg text-sm">
                 <p className="text-[11px] uppercase tracking-wide text-amber-700 mb-1">
                   Notes
                 </p>
-                <p>{lesson.notes}</p>
+                <p>{notes}</p>
               </div>
             )}
 
-            {status === "approved" && (
-              <div className="mt-6 border-t border-gray-200 pt-6">
-                <div className="flex flex-col sm:flex-row sm:items-end gap-6">
-                  <div className="flex-1">
-                    <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-2">
-                      Teacher signature
-                    </p>
-                    {contract.signature_data ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={contract.signature_data}
-                        alt="Signature"
-                        className="max-h-20 object-contain border-b border-gray-300 pb-1"
-                      />
-                    ) : (
-                      <p className="italic text-gray-600 text-lg font-serif">
-                        {contract.signed_name}
-                      </p>
-                    )}
-                    <p className="mt-2 font-medium">{contract.signed_name}</p>
-                    <p className="text-xs text-gray-500">
-                      Signed on{" "}
-                      {contract.signed_at
-                        ? new Date(contract.signed_at).toLocaleString("en-NG")
-                        : "—"}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-100 text-green-800 text-sm font-semibold">
-                      Approved
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {status === "pending" && (
-              <ContractSignForm
-                token={contract.contract_token}
-                teacherName={contract.teacher_name}
-              />
-            )}
-
-            {(status === "expired" || status === "rejected") && (
-              <div className="mt-6 p-4 rounded-xl bg-red-50 border border-red-100 text-red-800 text-sm">
-                {status === "expired"
-                  ? "This contract link has expired. Please contact the school office for a new link."
-                  : "This contract was declined. Please contact the school office."}
-              </div>
-            )}
+            <ContractSignForm
+              token={contract.contract_token}
+              teacherName={contract.teacher_name}
+            />
           </div>
 
           <div className="relative h-16 mt-4">
@@ -316,33 +349,9 @@ export default async function ContractPage({ params }: Props) {
         </div>
 
         <p className="text-center text-xs text-gray-400 mt-4 print:hidden">
-          Suxess High School · Private Lesson Contract
+          Suxess High School · Private Lesson Contract · One-time link
         </p>
       </div>
     </div>
-  );
-}
-
-function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, string> = {
-    pending: "bg-amber-100 text-amber-800",
-    approved: "bg-green-100 text-green-800",
-    rejected: "bg-red-100 text-red-800",
-    expired: "bg-gray-100 text-gray-600",
-  };
-  const labels: Record<string, string> = {
-    pending: "Awaiting signature",
-    approved: "Signed & approved",
-    rejected: "Declined",
-    expired: "Expired",
-  };
-  return (
-    <span
-      className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${
-        styles[status] || styles.pending
-      }`}
-    >
-      {labels[status] || status}
-    </span>
   );
 }

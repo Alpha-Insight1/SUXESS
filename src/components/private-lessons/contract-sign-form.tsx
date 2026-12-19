@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -17,10 +17,10 @@ export function ContractSignForm({
   const [name, setName] = useState(teacherName || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
   const router = useRouter();
   const supabase = createClient();
 
-  // Setup canvas for high-DPI
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -96,32 +96,59 @@ export function ContractSignForm({
     setLoading(true);
     const signatureData = canvasRef.current?.toDataURL("image/png") || null;
 
-    const { error: upErr } = await supabase
+    const { data, error: upErr } = await supabase
       .from("private_lesson_contracts")
       .update({
         status: "approved",
         signed_at: new Date().toISOString(),
         signed_name: name.trim(),
         signature_data: signatureData,
+        used_at: new Date().toISOString(),
         user_agent:
           typeof navigator !== "undefined" ? navigator.userAgent : null,
       })
       .eq("contract_token", token)
-      .eq("status", "pending");
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
 
     setLoading(false);
+
     if (upErr) {
       setError(upErr.message || "Could not save signature. Try again.");
       return;
     }
-    router.refresh();
+    if (!data) {
+      setError(
+        "This link was already used or is no longer valid. Contact the school office."
+      );
+      return;
+    }
+
+    setDone(true);
+    // Refresh so the page switches to the one-time closed state
+    setTimeout(() => router.refresh(), 1200);
   };
+
+  if (done) {
+    return (
+      <div className="mt-6 border-t border-gray-200 pt-6 text-center">
+        <p className="text-lg font-semibold text-green-800">
+          Signature saved successfully
+        </p>
+        <p className="text-sm text-gray-500 mt-1">
+          This link is now closed and cannot be used again.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-6 border-t border-gray-200 pt-6 print:hidden">
       <h2 className="font-semibold text-green-800 mb-1">Sign this agreement</h2>
       <p className="text-xs text-gray-500 mb-4">
         Draw your signature with your finger or mouse, then confirm your name.
+        This link works only once.
       </p>
 
       <div className="mb-3">
@@ -183,7 +210,8 @@ export function ContractSignForm({
         {loading ? "Submitting…" : "I agree — Approve contract"}
       </button>
       <p className="mt-2 text-[11px] text-gray-400">
-        By tapping Approve you confirm you have read and accept the terms above.
+        By tapping Approve you confirm you have read and accept the terms
+        above. After approval this link cannot be opened again.
       </p>
     </div>
   );

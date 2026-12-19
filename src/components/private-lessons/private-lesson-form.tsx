@@ -159,11 +159,31 @@ export function PrivateLessonForm({
       return;
     }
 
+    // Snapshot all display fields onto the contract so the public teacher link
+    // works without reading private_lessons (RLS blocks anon join).
+    const campus = campuses.find((c) => c.id === form.campus_id);
+    const campusLabel = campus
+      ? campus.short_name || campus.name
+      : null;
+
     const contractRows = cleanTeachers.map((t) => ({
       private_lesson_id: lesson.id,
       teacher_name: t.name,
       teacher_amount: t.amount,
       teacher_phone: t.phone,
+      teacher_address: t.address,
+      teach_days: Array.isArray(t.teach_days) && t.teach_days.length
+        ? t.teach_days.join(", ")
+        : t.teach_day || null,
+      teach_hours: t.teach_hours,
+      parent_name: form.parent_name.trim(),
+      parent_phone: form.parent_phone.trim() || null,
+      parent_address: form.parent_address.trim() || null,
+      student_name: form.student_name.trim() || null,
+      lesson_date: form.lesson_date,
+      contract_due_date: form.contract_due_date || form.due_date || null,
+      campus_label: campusLabel,
+      notes: form.notes.trim() || null,
       contract_token: randomToken(),
       status: "pending" as const,
     }));
