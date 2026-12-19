@@ -67,6 +67,10 @@ export default async function ContractPage({ params }: Props) {
         (contract.teacher_name || "").trim().toLowerCase()
     ) || teachers[0] || {};
 
+  const teachDaysLabel = Array.isArray(teacherExtra.teach_days) && teacherExtra.teach_days.length
+    ? teacherExtra.teach_days.join(", ")
+    : teacherExtra.teach_day || "—";
+
   const expired =
     contract.status === "pending" &&
     contract.expires_at &&
@@ -162,9 +166,9 @@ export default async function ContractPage({ params }: Props) {
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">
-                  Teaching day (weekly)
+                  Teaching day(s) each week
                 </p>
-                <p className="font-medium">{teacherExtra.teach_day || "—"}</p>
+                <p className="font-medium">{teachDaysLabel}</p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-gray-400 mb-1">

@@ -13,7 +13,7 @@ type TeacherRow = {
   amount: string;
   phone: string;
   address: string;
-  teach_day: string;
+  teach_days: string[];
   teach_hours: string;
 };
 
@@ -46,7 +46,7 @@ const emptyTeacher = (): TeacherRow => ({
   amount: "",
   phone: "",
   address: "",
-  teach_day: "",
+  teach_days: [],
   teach_hours: "",
 });
 
@@ -114,7 +114,9 @@ export function PrivateLessonForm({
         amount: Number(t.amount) || 0,
         phone: t.phone.trim() || null,
         address: t.address.trim() || null,
-        teach_day: t.teach_day.trim() || null,
+        // Array of weekdays e.g. ["Monday", "Friday"] — also keep teach_day joined for older reads
+        teach_days: [...t.teach_days],
+        teach_day: t.teach_days.length ? t.teach_days.join(", ") : null,
         teach_hours: t.teach_hours.trim() || null,
       }))
       .filter((t) => t.name);
@@ -471,23 +473,43 @@ export function PrivateLessonForm({
                           placeholder="Teacher address"
                           className="w-full border rounded-lg px-2 py-1.5 text-sm bg-white"
                         />
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <select
-                            value={t.teach_day}
-                            onChange={(e) => {
-                              const next = [...teachers];
-                              next[i] = { ...next[i], teach_day: e.target.value };
-                              setTeachers(next);
-                            }}
-                            className="border rounded-lg px-2 py-1.5 text-sm bg-white"
-                          >
-                            <option value="">Day each week</option>
-                            {WEEKDAYS.map((d) => (
-                              <option key={d} value={d}>
-                                {d}
-                              </option>
-                            ))}
-                          </select>
+                        <div className="space-y-1.5">
+                          <p className="text-[11px] text-gray-500 font-medium">
+                            Teaching days (tap all that apply)
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {WEEKDAYS.map((d) => {
+                              const on = t.teach_days.includes(d);
+                              return (
+                                <button
+                                  key={d}
+                                  type="button"
+                                  onClick={() => {
+                                    const next = [...teachers];
+                                    const days = next[i].teach_days.includes(d)
+                                      ? next[i].teach_days.filter((x) => x !== d)
+                                      : [...next[i].teach_days, d];
+                                    // keep weekday order
+                                    const ordered = WEEKDAYS.filter((w) => days.includes(w));
+                                    next[i] = { ...next[i], teach_days: ordered };
+                                    setTeachers(next);
+                                  }}
+                                  className={
+                                    on
+                                      ? "px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-green text-white border border-brand-green"
+                                      : "px-2.5 py-1 rounded-full text-xs font-medium bg-white text-gray-600 border border-gray-200 hover:border-brand-green/50"
+                                  }
+                                >
+                                  {d.slice(0, 3)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {t.teach_days.length > 0 && (
+                            <p className="text-[11px] text-gray-500">
+                              Selected: {t.teach_days.join(", ")}
+                            </p>
+                          )}
                           <input
                             value={t.teach_hours}
                             onChange={(e) => {
@@ -499,7 +521,7 @@ export function PrivateLessonForm({
                               setTeachers(next);
                             }}
                             placeholder="Hours e.g. 4pm–6pm"
-                            className="border rounded-lg px-2 py-1.5 text-sm bg-white"
+                            className="w-full border rounded-lg px-2 py-1.5 text-sm bg-white"
                           />
                         </div>
                       </div>

@@ -143,7 +143,7 @@ export default async function PrivateLessonsPage() {
                         {r.teachers.map((t: any, i: number) => (
                           <li key={i}>
                             {t.name}: {formatCurrency(Number(t.amount || 0))}
-                            {t.teach_day ? ` · ${t.teach_day}` : ""}
+                            {(Array.isArray(t.teach_days) && t.teach_days.length ? t.teach_days.join(", ") : t.teach_day) ? ` · ${Array.isArray(t.teach_days) && t.teach_days.length ? t.teach_days.join(", ") : t.teach_day}` : ""}
                           </li>
                         ))}
                       </ul>
