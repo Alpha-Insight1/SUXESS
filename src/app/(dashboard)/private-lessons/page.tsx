@@ -3,6 +3,7 @@ import { formatCurrency, formatDate } from "@/lib/utils";
 import { getCurrentProfile, campusFilter, isAdmin } from "@/lib/auth";
 import { PrivateLessonForm } from "@/components/private-lessons/private-lesson-form";
 import { ContractActions } from "@/components/private-lessons/contract-actions";
+import { PrivateLessonActions } from "@/components/private-lessons/private-lesson-actions";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 
 export default async function PrivateLessonsPage() {
@@ -94,6 +95,7 @@ export default async function PrivateLessonsPage() {
               <th className="px-3 py-3 font-medium text-right">Profit</th>
               <th className="px-3 py-3 font-medium">Due</th>
               {admin && <th className="px-3 py-3 font-medium">Campus</th>}
+              <th className="px-3 py-3 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -172,6 +174,25 @@ export default async function PrivateLessonsPage() {
                       {c?.short_name || c?.name || "—"}
                     </td>
                   )}
+                  <td className="px-3 py-2.5">
+                    <PrivateLessonActions
+                      lesson={{
+                        id: r.id,
+                        parent_name: r.parent_name,
+                        parent_phone: r.parent_phone,
+                        parent_address: r.parent_address,
+                        student_name: r.student_name,
+                        amount_paid: Number(r.amount_paid || 0),
+                        teacher_name: r.teacher_name,
+                        teacher_amount: Number(r.teacher_amount || 0),
+                        teachers: r.teachers,
+                        lesson_date: r.lesson_date,
+                        due_date: r.due_date,
+                        contract_due_date: r.contract_due_date,
+                        notes: r.notes,
+                      }}
+                    />
+                  </td>
                 </tr>
               );
             })}

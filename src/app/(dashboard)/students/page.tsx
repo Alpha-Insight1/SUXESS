@@ -26,13 +26,14 @@ export default async function StudentsPage({
   const statusFilter = params.status || "active";
   const classFilter = params.class?.trim() || "";
 
+  // Lean select — only columns the table needs
   let query = supabase
     .from("students")
     .select(
       "id, admission_number, full_name, class_name, parent_name, parent_phone, parent_email, exam_preparing_for, address, department, status, campus_id, created_at, campuses(name, short_name)"
     )
     .order("created_at", { ascending: false })
-    .limit(500);
+    .limit(activeCampus ? 300 : 200);
 
   if (activeCampus) query = query.eq("campus_id", activeCampus);
   if (statusFilter && statusFilter !== "all") {
@@ -54,24 +55,27 @@ export default async function StudentsPage({
     .eq("is_active", true);
   if (lockedCampus) campusesQuery = campusesQuery.eq("id", lockedCampus);
 
+  // Class chips: scoped to active campus + status (much smaller than full table scan)
   let classesQuery = supabase
     .from("students")
     .select("class_name")
     .not("class_name", "is", null)
-    .limit(1000);
+    .limit(400);
   if (activeCampus) classesQuery = classesQuery.eq("campus_id", activeCampus);
-
-  const [{ data: students }, { data: campuses }, { data: classRows }] =
-    await Promise.all([query, campusesQuery, classesQuery]);
-
-  const classSet = new Set<string>();
-  for (const r of classRows || []) {
-    const c = String(r.class_name || "").trim();
-    if (c && c !== "—") classSet.add(c);
+  if (statusFilter && statusFilter !== "all") {
+    classesQuery = classesQuery.eq("status", statusFilter);
   }
-  const classList = Array.from(classSet).sort((a, b) =>
-    a.localeCompare(b, undefined, { sensitivity: "base" })
-  );
+
+  const [{ data: campuses }, { data: students }, { data: classRows }] =
+    await Promise.all([campusesQuery, query, classesQuery]);
+
+  const classList = Array.from(
+    new Set(
+      (classRows || [])
+        .map((r: any) => (r.class_name || "").trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b));
 
   function buildHref(opts: {
     status?: string;
@@ -119,25 +123,22 @@ export default async function StudentsPage({
         </div>
       </div>
 
-      <StudentSearch
-        initialQuery={params.q || ""}
-        campusId={admin ? params.campus : lockedCampus || undefined}
-        status={statusFilter}
-        className={classFilter}
-      />
+      <div className="mb-4">
+        <StudentSearch defaultQuery={params.q || ""} />
+      </div>
 
-      <div className="flex flex-wrap gap-2 mb-3">
-        {statusTabs.map((tab) => (
+      <div className="flex flex-wrap gap-2 mb-4">
+        {statusTabs.map((t) => (
           <Link
-            key={tab.id}
-            href={buildHref({ status: tab.id })}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium border ${
-              statusFilter === tab.id
-                ? "bg-brand-green text-white border-brand-green"
-                : "bg-white text-gray-700 border-gray-300 hover:border-brand-green"
+            key={t.id}
+            href={buildHref({ status: t.id })}
+            className={`px-3 py-1.5 rounded-full text-xs font-medium border ${
+              statusFilter === t.id
+                ? "bg-gray-900 text-white border-gray-900"
+                : "bg-white text-gray-600 border-gray-300"
             }`}
           >
-            {tab.label}
+            {t.label}
           </Link>
         ))}
       </div>
@@ -173,7 +174,14 @@ export default async function StudentsPage({
       {admin && (
         <div className="flex flex-wrap gap-2 mb-4">
           <Link
-            href={buildHref({})}
+            href={(() => {
+              const p = new URLSearchParams();
+              if (statusFilter !== "active") p.set("status", statusFilter);
+              if (classFilter) p.set("class", classFilter);
+              if (params.q) p.set("q", params.q);
+              const qs = p.toString();
+              return qs ? `/students?${qs}` : "/students";
+            })()}
             className={`px-4 py-2 rounded-lg text-sm font-medium border ${
               !params.campus
                 ? "bg-brand-green text-white border-brand-green"
