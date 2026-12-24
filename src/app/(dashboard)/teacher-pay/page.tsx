@@ -90,7 +90,7 @@ function PayTable({
                 </td>
                 <td className="px-4 py-2">
                   <TeacherPayActions
-                    payment={{
+                    row={{
                       id: p.id,
                       teacher_name: p.teacher_name,
                       period_taught: p.period_taught,
