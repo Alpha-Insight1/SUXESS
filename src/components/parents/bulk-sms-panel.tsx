@@ -50,7 +50,7 @@ export function BulkSmsPanel({
 }) {
   const [selectedPhones, setSelectedPhones] = useState<Set<string>>(new Set());
   const [templateId, setTemplateId] = useState<string>("concert");
-  const [message, setMessage] = useState(EVENT_TEMPLATES[0].body);
+  const [message, setMessage] = useState<string>(EVENT_TEMPLATES[0].body);
   const [campusFilter, setCampusFilter] = useState("all");
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<string | null>(null);
