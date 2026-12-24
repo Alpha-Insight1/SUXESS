@@ -69,7 +69,7 @@ export default async function ParentsPage() {
         <h1 className="text-2xl font-bold text-gray-900">Parents · SMS</h1>
         <p className="text-gray-500 mt-1">
           {admin
-            ? "Parent phone numbers — send bulk SMS"
+            ? "Approved templates · event SMS · fee reminders on Outstanding"
             : `Parent contacts at ${
                 profile?.campuses?.short_name || "your campus"
               }`}

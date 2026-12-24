@@ -75,7 +75,8 @@ export async function POST(req: NextRequest) {
     }
 
     const apiKey = process.env.TERMII_API_KEY;
-    const senderId = process.env.TERMII_SENDER_ID || "Suxess";
+    const senderId = process.env.TERMII_SENDER_ID || "OE Alert";
+    const channel = process.env.TERMII_CHANNEL || "dnd";
 
     if (!apiKey) {
       return NextResponse.json(
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
         from: senderId,
         sms: text,
         type: "plain",
-        channel: "generic",
+        channel,
         api_key: apiKey,
       }),
     });

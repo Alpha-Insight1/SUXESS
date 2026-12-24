@@ -1,169 +1,295 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, Send, Loader2, Info } from "lucide-react";
 
-export type ParentRow = {
-  phone: string;
-  email?: string;
+export type ParentPhoneRow = {
   parent_name: string;
-  students: string;
+  phone: string;
   campus: string;
   campus_id: string;
+  students: string;
 };
+
+/** Alias used by parents page */
+export type ParentRow = ParentPhoneRow;
+
+/**
+ * Approved Termii templates under sender "OE Alert" (transactional).
+ * Fee-balance reminders are sent from Outstanding (per student).
+ * These event templates are for bulk parent SMS.
+ */
+const EVENT_TEMPLATES = [
+  {
+    id: "concert",
+    label: "End-of-Year Concert",
+    body:
+      "Dear Parent, you are invited to End-of-Year Concert on 20 Dec 2026 at 10:00am. Venue: School Hall. We look forward to seeing you. – Suxess Schools",
+  },
+  {
+    id: "pta",
+    label: "PTA meeting",
+    body:
+      "Dear Parent, you are invited to the PTA meeting on 20 Dec 2026 at 10:00am. Venue: School Hall. Your attendance is important. – Suxess Schools",
+  },
+  {
+    id: "custom",
+    label: "Custom (use carefully)",
+    body: "",
+  },
+] as const;
 
 export function BulkSmsPanel({
   parents,
-  campuses,
+  campuses: _campuses,
   isAdmin,
 }: {
-  parents: ParentRow[];
-  campuses: { id: string; name: string; short_name?: string | null }[];
+  parents: ParentPhoneRow[];
+  campuses?: { id: string; name: string; short_name?: string | null }[];
   isAdmin: boolean;
 }) {
-  const [campusFilter, setCampusFilter] = useState<string>("");
   const [selectedPhones, setSelectedPhones] = useState<Set<string>>(new Set());
-  const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [templateId, setTemplateId] = useState<string>("concert");
+  const [message, setMessage] = useState(EVENT_TEMPLATES[0].body);
+  const [campusFilter, setCampusFilter] = useState("all");
+  const [sending, setSending] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
+  const campusList = useMemo(() => {
+    const set = new Set(parents.map((p) => p.campus).filter(Boolean));
+    return Array.from(set).sort();
+  }, [parents]);
+
   const filtered = useMemo(() => {
-    if (!campusFilter) return parents;
-    return parents.filter((p) => p.campus_id === campusFilter);
+    if (campusFilter === "all") return parents;
+    return parents.filter((p) => p.campus === campusFilter);
   }, [parents, campusFilter]);
 
-  const withPhone = filtered.filter((p) => (p.phone || "").trim());
-
-  const allPhonesSelected =
-    withPhone.length > 0 && withPhone.every((p) => selectedPhones.has(p.phone));
-
-  const toggleAllSms = () => {
-    const next = new Set(selectedPhones);
-    if (allPhonesSelected) withPhone.forEach((p) => next.delete(p.phone));
-    else withPhone.forEach((p) => next.add(p.phone));
-    setSelectedPhones(next);
-  };
-
-  const togglePhone = (phone: string) => {
-    const next = new Set(selectedPhones);
-    if (next.has(phone)) next.delete(phone);
-    else next.add(phone);
-    setSelectedPhones(next);
-  };
-
   const smsCount = [...selectedPhones].filter((ph) =>
-    withPhone.some((p) => p.phone === ph)
+    filtered.some((p) => p.phone === ph)
   ).length;
 
-  const SMS_AVAILABLE = false; // set true after Termii verifies Sender ID
+  function applyTemplate(id: string) {
+    setTemplateId(id);
+    const t = EVENT_TEMPLATES.find((x) => x.id === id);
+    if (t && t.id !== "custom") setMessage(t.body);
+  }
 
-  const sendSms = async () => {
+  function togglePhone(phone: string) {
+    if (!phone) return;
+    setSelectedPhones((prev) => {
+      const next = new Set(prev);
+      if (next.has(phone)) next.delete(phone);
+      else next.add(phone);
+      return next;
+    });
+  }
+
+  function selectAllVisible() {
+    setSelectedPhones((prev) => {
+      const next = new Set(prev);
+      for (const p of filtered) {
+        if (p.phone) next.add(p.phone);
+      }
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelectedPhones(new Set());
+  }
+
+  async function sendSms() {
     setResult(null);
-    if (!SMS_AVAILABLE) {
-      setResult("Not Available Now");
-      return;
-    }
     if (!isAdmin) {
       setResult("Only admin can send bulk SMS.");
       return;
     }
     const phones = [...selectedPhones].filter((ph) =>
-      withPhone.some((p) => p.phone === ph)
+      filtered.some((p) => p.phone === ph)
     );
     if (!phones.length) {
       setResult("Select at least one parent with a phone number.");
       return;
     }
-    if (!message.trim()) {
-      setResult("Enter a message.");
+    const msg = message.trim();
+    if (!msg) {
+      setResult("Choose a template or type a message.");
       return;
     }
     if (
       !confirm(
-        `Send SMS to ${phones.length} parent(s)? This uses Termii credits.`
+        `Send SMS to ${phones.length} parent(s) via Termii (OE Alert)? This uses Termii credits.`
       )
     ) {
       return;
     }
-    setLoading(true);
+
+    setSending(true);
     try {
       const res = await fetch("/api/send-bulk-sms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phones, message: message.trim() }),
+        body: JSON.stringify({ phones, message: msg }),
       });
-      const data = await res.json();
-      if (!res.ok) setResult(data.error || "Failed to send SMS.");
-      else
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setResult(data.error || "Failed to send SMS.");
+      } else {
         setResult(
-          `SMS sent to ${data.sent} of ${data.total} number(s).` +
-            (data.partial ? " Some may have failed." : "")
+          `Sent successfully to ${data.sent ?? phones.length} number(s).`
         );
+        clearSelection();
+      }
     } catch {
       setResult("Network error. Try again.");
+    } finally {
+      setSending(false);
     }
-    setLoading(false);
-  };
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <label className="text-sm font-medium text-gray-700">Campus</label>
-        <select
-          value={campusFilter}
-          onChange={(e) => setCampusFilter(e.target.value)}
-          className="border rounded-lg px-3 py-2 text-sm max-w-xs outline-none focus:ring-2 focus:ring-brand-green"
-        >
-          <option value="">All branches</option>
-          {campuses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.short_name || c.name}
-            </option>
+      {/* Template guide — visible to everyone so secretaries know what is available */}
+      <div className="bg-gradient-to-br from-green-50 to-white border border-green-100 rounded-2xl p-5 shadow-sm">
+        <div className="flex items-start gap-3 mb-4">
+          <div className="p-2 rounded-xl bg-white border border-green-100 text-brand-green">
+            <Info className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-semibold text-gray-900">
+              Approved SMS templates (Termii · OE Alert)
+            </h2>
+            <p className="text-sm text-gray-500 mt-0.5">
+              Only use wording Termii has approved. Fee balance reminders are
+              sent from the <strong>Outstanding</strong> page (one click per
+              student).
+            </p>
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div className="bg-white rounded-xl border border-amber-100 p-3">
+            <p className="text-xs font-bold uppercase tracking-wide text-amber-700 mb-1">
+              Fees balance · Outstanding page
+            </p>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Dear Parent, this is a reminder that School Fees for{" "}
+              <em>[Student]</em> has a balance of <em>N[Amount]</em>. Kindly
+              complete payment. – Suxess Schools
+            </p>
+            <p className="text-[11px] text-amber-800 mt-2 font-medium">
+              → Open Outstanding → click “SMS reminder” on each row
+            </p>
+          </div>
+          {EVENT_TEMPLATES.filter((t) => t.id !== "custom").map((t) => (
+            <div
+              key={t.id}
+              className="bg-white rounded-xl border border-gray-100 p-3"
+            >
+              <p className="text-xs font-bold uppercase tracking-wide text-brand-green mb-1">
+                {t.label}
+              </p>
+              <p className="text-xs text-gray-600 leading-relaxed">{t.body}</p>
+            </div>
           ))}
-        </select>
-        <p className="text-sm text-gray-500">{withPhone.length} phones</p>
+        </div>
       </div>
 
       {isAdmin && (
-        <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-            <MessageSquare className="w-4 h-4 text-brand-green" />
-            Bulk SMS
+        <div className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-xl bg-green-50 text-brand-green">
+              <MessageSquare className="w-5 h-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-semibold text-gray-900">
+                Send bulk SMS (events)
+              </h2>
+              <p className="text-sm text-gray-500 mt-0.5">
+                Concert / PTA invites to selected parents. For unpaid fees, use
+                Outstanding → SMS reminder instead.
+              </p>
+            </div>
           </div>
-          <div className="bg-amber-50 border border-amber-200 text-amber-900 text-sm rounded-lg px-3 py-2">
-            Not Available Now — SMS will open after Termii Sender ID approval.
-          </div>
+
           <div>
-            <label className="block text-sm font-medium mb-1">Message</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+              Template
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {EVENT_TEMPLATES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => applyTemplate(t.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+                    templateId === t.id
+                      ? "bg-brand-green text-white border-brand-green"
+                      : "bg-white text-gray-700 border-gray-300 hover:border-brand-green"
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Message
+            </label>
             <textarea
               value={message}
-              onChange={(e) => setMessage(e.target.value)}
+              onChange={(e) => {
+                setMessage(e.target.value);
+                setTemplateId("custom");
+              }}
               rows={4}
               maxLength={480}
-              placeholder="SMS to parents… e.g. Suxess: Please pay outstanding fees. Thank you."
-              className="w-full border rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-green"
+              className="w-full border border-gray-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-green/30 focus:border-brand-green"
             />
             <p className="text-xs text-gray-400 mt-1">
-              {message.length}/480 · Uses Termii credits
+              {message.length}/480 characters
             </p>
           </div>
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <span className="text-sm text-gray-600">
-              Selected: <strong>{smsCount}</strong>
-            </span>
+
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={sendSms}
-              disabled={true || loading || smsCount === 0}
-              className="inline-flex items-center gap-2 px-4 py-2.5 bg-brand-green text-white text-sm font-medium rounded-lg hover:bg-brand-dark transition disabled:opacity-50"
+              disabled={sending || smsCount === 0}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-green text-white text-sm font-semibold hover:bg-brand-dark disabled:opacity-50"
             >
-              {SMS_AVAILABLE ? (loading ? "Sending…" : `Send SMS (${smsCount})`) : "Not Available Now"}
+              {sending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+              {sending ? "Sending…" : `Send to ${smsCount} selected`}
+            </button>
+            <button
+              type="button"
+              onClick={selectAllVisible}
+              className="px-3 py-2 text-sm border rounded-lg hover:bg-gray-50"
+            >
+              Select all on this list
+            </button>
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="px-3 py-2 text-sm border rounded-lg hover:bg-gray-50"
+            >
+              Clear selection
             </button>
           </div>
+
           {result && (
             <p
-              className={`text-sm ${
-                result.includes("sent") ? "text-green-700" : "text-red-600"
+              className={`text-sm rounded-lg px-3 py-2 ${
+                result.toLowerCase().includes("success")
+                  ? "bg-green-50 text-green-800"
+                  : "bg-amber-50 text-amber-900"
               }`}
             >
               {result}
@@ -172,38 +298,54 @@ export function BulkSmsPanel({
         </div>
       )}
 
-      {!isAdmin && (
-        <div className="bg-amber-50 border border-amber-200 text-amber-900 text-sm rounded-lg p-3">
-          You can view parent phones for your campus. Only admin can send bulk
-          SMS.
-        </div>
-      )}
+      <div className="flex flex-wrap gap-2 items-center">
+        <span className="text-sm text-gray-500">Campus:</span>
+        <button
+          type="button"
+          onClick={() => setCampusFilter("all")}
+          className={`px-3 py-1 rounded-full text-xs font-medium border ${
+            campusFilter === "all"
+              ? "bg-gray-900 text-white border-gray-900"
+              : "bg-white text-gray-600 border-gray-300"
+          }`}
+        >
+          All
+        </button>
+        {campusList.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setCampusFilter(c)}
+            className={`px-3 py-1 rounded-full text-xs font-medium border ${
+              campusFilter === c
+                ? "bg-brand-green text-white border-brand-green"
+                : "bg-white text-gray-600 border-gray-300"
+            }`}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="bg-white border rounded-xl overflow-hidden">
+        <div className="overflow-auto max-h-[32rem]">
           <table className="w-full text-sm">
-            <thead className="bg-gray-50 text-gray-600">
+            <thead className="bg-gray-50 text-gray-600 sticky top-0">
               <tr>
                 {isAdmin && (
-                  <th className="text-left px-4 py-3 font-medium">
-                    <input
-                      type="checkbox"
-                      checked={allPhonesSelected}
-                      onChange={toggleAllSms}
-                      title="Select all with phone"
-                    />
-                  </th>
+                  <th className="px-4 py-3 text-left font-medium w-10">SMS</th>
                 )}
-                <th className="text-left px-4 py-3 font-medium">Parent</th>
-                <th className="text-left px-4 py-3 font-medium">Phone</th>
-                <th className="text-left px-4 py-3 font-medium">Campus</th>
-                <th className="text-left px-4 py-3 font-medium">Student(s)</th>
+                <th className="px-4 py-3 text-left font-medium">Parent</th>
+                <th className="px-4 py-3 text-left font-medium">Phone</th>
+                <th className="px-4 py-3 text-left font-medium">Campus</th>
+                <th className="px-4 py-3 text-left font-medium">Students</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filtered.length > 0 ? (
                 filtered.map((p) => {
-                  const key = p.phone + "|" + p.campus_id + "|" + p.parent_name;
+                  const key =
+                    p.phone + "|" + p.campus_id + "|" + p.parent_name;
                   return (
                     <tr key={key} className="hover:bg-gray-50">
                       {isAdmin && (

@@ -4,6 +4,7 @@ import { formatCurrency } from "@/lib/utils";
 import Link from "next/link";
 import { getCurrentProfile, campusFilter, isAdmin } from "@/lib/auth";
 import { ExportOutstanding } from "@/components/outstanding/export-outstanding";
+import { FeeReminderButton } from "@/components/outstanding/fee-reminder-button";
 
 export default async function OutstandingPage({
   searchParams,
@@ -151,6 +152,7 @@ export default async function OutstandingPage({
                 <th className="text-left px-4 py-3 font-medium">Session</th>
                 <th className="text-left px-4 py-3 font-medium">Term</th>
                 <th className="text-left px-4 py-3 font-medium">Outstanding</th>
+                <th className="text-left px-4 py-3 font-medium">SMS</th>
                 <th className="text-left px-4 py-3 font-medium">Action</th>
               </tr>
             </thead>
@@ -204,8 +206,27 @@ export default async function OutstandingPage({
                       {formatCurrency(Number(f.balance || 0))}
                     </td>
                     <td className="px-4 py-3">
+                      <FeeReminderButton
+                        studentName={
+                          (Array.isArray(f.students)
+                            ? f.students[0]?.full_name
+                            : f.students?.full_name) || "Student"
+                        }
+                        parentPhone={
+                          Array.isArray(f.students)
+                            ? f.students[0]?.parent_phone
+                            : f.students?.parent_phone
+                        }
+                        balance={Number(f.balance || 0)}
+                      />
+                    </td>
+                    <td className="px-4 py-3">
                       <Link
-                        href={`/payments?student=${f.students?.id}`}
+                        href={`/payments?student=${
+                          Array.isArray(f.students)
+                            ? f.students[0]?.id
+                            : f.students?.id
+                        }`}
                         className="text-brand-green font-medium hover:underline"
                       >
                         Collect
@@ -216,7 +237,7 @@ export default async function OutstandingPage({
               ) : (
                 <tr>
                   <td
-                    colSpan={10}
+                    colSpan={11}
                     className="px-6 py-12 text-center text-gray-400"
                   >
                     No outstanding balances
