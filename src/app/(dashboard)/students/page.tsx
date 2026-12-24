@@ -124,7 +124,12 @@ export default async function StudentsPage({
       </div>
 
       <div className="mb-4">
-        <StudentSearch defaultQuery={params.q || ""} />
+        <StudentSearch
+          initialQuery={params.q || ""}
+          campusId={activeCampus}
+          status={statusFilter}
+          className={classFilter || undefined}
+        />
       </div>
 
       <div className="flex flex-wrap gap-2 mb-4">
